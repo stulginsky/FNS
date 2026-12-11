@@ -1,3 +1,18 @@
+# Что это за проект
+
+В работе система отчётности для ФНС. Мои задачи — UX-исследования, аналитика, UX/UI и продуктовый дизайн. Работаю в Figma и Codex.
+
+## Где что лежит
+
+- [projects/fns-reporting/](projects/fns-reporting/) — материалы и результаты по системе отчётности для ФНС.
+- [skills/](skills/) — инструкции для повторяющихся задач проекта. Для разбора сценариев и интерфейсов открывай [UX-анализ](skills/ux-analysis.md).
+- `.tmp/` — черновики и временные файлы.
+- [PRINCIPLES.md](PRINCIPLES.md) — принципы работы и причины этих правил.
+- [SAP Fiori for Web UI Kit](https://www.figma.com/design/117fMWZWjxzxRv1dWvZKx9/SAP-Fiori-for-Web-UI-Kit--Community-?node-id=2-8) — дизайн-система в Figma.
+- [UI5 Web Components](https://ui5.github.io/webcomponents/) — документация и примеры компонентов для веба.
+
+
+
 # Принципы работы
 
 1. **Решения проекта живут в файлах.** Так к ним можно вернуться после завершения сессии.
