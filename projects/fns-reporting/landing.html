@@ -420,6 +420,7 @@ body{font-family:&quot;Roboto Flex&quot;,&quot;72&quot;,&quot;72&quot;,sans-seri
 .filter-add{justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:4px 8px;border:1px solid transparent;background:transparent}
 .filter-add:hover{border-color:#bcc3ca;background:#eaecee}
 .filter-actions{display:grid;grid-template-columns:98px minmax(0,1fr);align-items:center;gap:14px;margin-top:12px}
+.filter-actions:has(&gt;button[value=preset-save]){grid-template-columns:minmax(0,1fr);gap:8px}
 .filter-actions button{min-height:36px;padding:0 8px;white-space:nowrap}
 .filter-actions .primary{font-weight:700}
 .filter-warning{margin:0;color:#8d4300}
@@ -890,12 +891,12 @@ const initial={id:0,title:names[0]};
 let active=initial, history=[initial], panel='grounds', reportType='Все', selectedChart=null, expanded=false, busy=false;
 let reportLoadingKey='';
 let reports=[];
-try{reports=JSON.parse(localStorage.getItem('fns-landing-reports')||'[]');}catch{}
+try{reports=JSON.parse(localStorage.getItem('fns-landing-release-reports')||'[]');}catch{}
 const newReportStamps=new Set();
 const defaultPresetKeys=names.slice(0,5).map((_,index)=&gt;'preset:'+index);
 let visiblePresetKeys=new Set(defaultPresetKeys);
 try{
- const stored=JSON.parse(localStorage.getItem('fns-landing-visible-presets')||'null');
+ const stored=JSON.parse(localStorage.getItem('fns-landing-release-visible-presets')||'null');
  if(Array.isArray(stored))visiblePresetKeys=new Set(stored);
 }catch{}
 function presetEntries(){
@@ -1277,6 +1278,7 @@ function createFeedResponse(){
 }
 function renderResultControls(animateSummary){
  filterSource=null;
+ creatingPreset=false;
  renderPresets();
  renderSummaryMarkers(animateSummary);
  renderPanel();
@@ -1595,7 +1597,7 @@ function renderReports(){
  const tabs=types.map((type,index)=&gt;'&lt;button type=&quot;button&quot; data-action=&quot;report-type:'+index+'&quot; aria-pressed=&quot;'+(type===reportType)+'&quot;&gt;'+type+'&lt;/button&gt;').join('');
  inspector.innerHTML='&lt;h2 class=&quot;reports-heading&quot;&gt;Отчёты&lt;/h2&gt;&lt;div class=&quot;report-type-tabs&quot; role=&quot;group&quot; aria-label=&quot;Тип отчётов&quot;&gt;'+tabs+'&lt;/div&gt;&lt;div class=&quot;reports-viewport&quot;&gt;&lt;div class=&quot;reports-body&quot; tabindex=&quot;0&quot; aria-label=&quot;Список отчётов&quot;&gt;&lt;ul class=&quot;report-list&quot;&gt;'+list+'&lt;/ul&gt;'+
   '&lt;p class=&quot;reports-empty&quot;'+(visible.length?' hidden':'')+'&gt;Сохранённых отчётов пока нет.&lt;/p&gt;'+
-  button('&lt;img src=&quot;data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiB2aWV3Qm94PSIwIDAgMTYgMTYiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxnIGlkPSJJY29uIj4KPHBhdGggaWQ9Ikljb25fMiIgZD0iTTggMUM4LjQxNDIxIDEgOC43NSAxLjMzNTc5IDguNzUgMS43NVY3LjI1SDE0LjI1QzE0LjY2NDIgNy4yNSAxNSA3LjU4NTc5IDE1IDhDMTUgOC40MTQyMSAxNC42NjQyIDguNzUgMTQuMjUgOC43NUgxMS41SDguNzVWMTQuMjVDOC43NSAxNC42NjQyIDguNDE0MjEgMTUgOCAxNUM3LjU4NTc5IDE1IDcuMjUgMTQuNjY0MiA3LjI1IDE0LjI1VjguNzVIMS43NUMxLjMzNTc5IDguNzUgMSA4LjQxNDIxIDEgOEMxIDcuNTg1NzkgMS4zMzU3OSA3LjI1IDEuNzUgNy4yNUg3LjI1VjEuNzVDNy4yNSAxLjMzNTc5IDcuNTg1NzkgMSA4IDFaIiBmaWxsPSIjMDA2NEQ5Ii8+CjwvZz4KPC9zdmc+Cg==&quot; width=&quot;16&quot; height=&quot;16&quot; alt=&quot;&quot;&gt;Добавить отчёт','save-form','reports-add')+'&lt;/div&gt;&lt;div class=&quot;reports-scrollbar&quot; aria-hidden=&quot;true&quot; hidden&gt;&lt;div class=&quot;reports-scrollbar__thumb&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;';
+  button('&lt;img src=&quot;data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiB2aWV3Qm94PSIwIDAgMTYgMTYiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxnIGlkPSJJY29uIj4KPHBhdGggaWQ9Ikljb25fMiIgZD0iTTggMUM4LjQxNDIxIDEgOC43NSAxLjMzNTc5IDguNzUgMS43NVY3LjI1SDE0LjI1QzE0LjY2NDIgNy4yNSAxNSA3LjU4NTc5IDE1IDhDMTUgOC40MTQyMSAxNC42NjQyIDguNzUgMTQuMjUgOC43NUgxMS41SDguNzVWMTQuMjVDOC43NSAxNC42NjQyIDguNDE0MjEgMTUgOCAxNUM3LjU4NTc5IDE1IDcuMjUgMTQuNjY0MiA3LjI1IDE0LjI1VjguNzVIMS43NUMxLjMzNTc5IDguNzUgMSA4LjQxNDIxIDEgOEMxIDcuNTg1NzkgMS4zMzU3OSA3LjI1IDEuNzUgNy4yNUg3LjI1VjEuNzVDNy4yNSAxLjMzNTc5IDcuNTg1NzkgMSA4IDFaIiBmaWxsPSIjMDA2NEQ5Ii8+CjwvZz4KPC9zdmc+Cg==&quot; width=&quot;16&quot; height=&quot;16&quot; alt=&quot;&quot;&gt;Добавить отчёт','add-report','reports-add')+'&lt;/div&gt;&lt;div class=&quot;reports-scrollbar&quot; aria-hidden=&quot;true&quot; hidden&gt;&lt;div class=&quot;reports-scrollbar__thumb&quot;&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;';
  bindReportScrollbar();
 }
 let reportResizeObserver;
@@ -1753,6 +1755,7 @@ document.addEventListener('click',event=&gt;{
 document.addEventListener('keydown',event=&gt;{if(event.key==='Escape')hideTooltip();});
 document.addEventListener('scroll',hideTooltip,true);
 let filterSource=null;
+let creatingPreset=false;
 let draftFilterRules=[];
 let filterOptionTrigger=null;
 const filterIcon='data:image/svg+xml;base64,PHN2ZyBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIiBvdmVyZmxvdz0idmlzaWJsZSIgc3R5bGU9ImRpc3BsYXk6IGJsb2NrOyIgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiB2aWV3Qm94PSIwIDAgMTYgMTYiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxnIGlkPSJJY29uIj4KPHBhdGggaWQ9Ikljb25fMiIgZD0iTTEyLjgyOTIgNi4yNzM0MkMxMy4wOTIzIDYuNTkzMDkgMTMuMDQ2MyA3LjA2NTc4IDEyLjcyNjcgNy4zMjkwOUw4LjQ3OTYzIDEwLjgyOTFDOC4yMDI3NCAxMS4wNTcyIDcuODAyNTMgMTEuMDU3MSA3LjUyNTUyIDEwLjgyOTFMMy4yNzM1NyA3LjMyOTA5QzIuOTUzNzggNy4wNjU4NyAyLjkwNzg1IDYuNTkzMjQgMy4xNzEwMyA2LjI3MzQyQzMuNDM0MjUgNS45NTM2MyAzLjkwNjg4IDUuOTA3NyA0LjIyNjcgNi4xNzA4OEw4LjAwMjA5IDkuMjc4MzFMMTEuNzczNiA2LjE3MDg4QzEyLjA5MzIgNS45MDc4MSAxMi41NjU5IDUuOTUzODcgMTIuODI5MiA2LjI3MzQyWiIgZmlsbD0iIzEzMUUyOSIvPgo8L2c+Cjwvc3ZnPgo=';
@@ -1761,7 +1764,10 @@ function renderFilterBuilder(item){
  draftFilterRules=structuredClone(configuredRules(item));
  $('inspector').innerHTML='&lt;h2 class=&quot;filter-heading&quot;&gt;Фильтры&lt;/h2&gt;&lt;form id=&quot;filtersForm&quot;&gt;&lt;div class=&quot;filter-logic&quot;&gt;Все условия &lt;div class=&quot;filter-logic__segments&quot; role=&quot;group&quot; aria-label=&quot;Логика условий&quot;&gt;&lt;button type=&quot;button&quot; data-action=&quot;logic&quot; aria-pressed=&quot;true&quot;&gt;И&lt;/button&gt;&lt;button type=&quot;button&quot; data-action=&quot;logic&quot; aria-pressed=&quot;false&quot;&gt;ИЛИ&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;filter-scroll&quot;&gt;&lt;div class=&quot;filter-rules&quot; id=&quot;conditions&quot;&gt;&lt;/div&gt;'+
   button('&lt;img src=&quot;'+filterAddIcon+'&quot; width=&quot;16&quot; height=&quot;16&quot; alt=&quot;&quot;&gt;Добавить условие','add-condition','filter-add')+
-  '&lt;p id=&quot;filterWarning&quot; class=&quot;filter-warning&quot; role=&quot;status&quot; hidden&gt;&lt;/p&gt;&lt;div class=&quot;filter-actions&quot;&gt;&lt;button type=&quot;submit&quot; class=&quot;primary&quot; value=&quot;apply&quot;&gt;Применить&lt;/button&gt;&lt;button type=&quot;submit&quot; value=&quot;save&quot;&gt;Применить и сохранить&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&lt;/form&gt;';
+  (creatingPreset?'&lt;div class=&quot;user-message__form&quot;&gt;&lt;label&gt;&lt;span&gt;Краткое название отчёта &lt;span class=&quot;required&quot; aria-hidden=&quot;true&quot;&gt;*&lt;/span&gt;&lt;/span&gt;&lt;input id=&quot;presetName&quot; required maxlength=&quot;100&quot; placeholder=&quot;Введите название отчёта&quot;&gt;&lt;/label&gt;&lt;label&gt;&lt;span&gt;Хинт для отчёта&lt;/span&gt;&lt;input id=&quot;presetHint&quot; maxlength=&quot;160&quot; placeholder=&quot;Введите подсказку к отчёту&quot;&gt;&lt;/label&gt;&lt;/div&gt;':'')+
+  '&lt;p id=&quot;filterWarning&quot; class=&quot;filter-warning&quot; role=&quot;status&quot; hidden&gt;&lt;/p&gt;&lt;div class=&quot;filter-actions&quot;&gt;'+
+  (creatingPreset?'&lt;button type=&quot;submit&quot; class=&quot;primary&quot; value=&quot;preset-save&quot;&gt;Сохранить пресет отчёта&lt;/button&gt;&lt;button type=&quot;submit&quot; value=&quot;preset-build&quot;&gt;Построить отчёт&lt;/button&gt;':
+   '&lt;button type=&quot;submit&quot; class=&quot;primary&quot; value=&quot;apply&quot;&gt;Применить&lt;/button&gt;&lt;button type=&quot;submit&quot; value=&quot;save&quot;&gt;Применить и сохранить&lt;/button&gt;')+'&lt;/div&gt;&lt;/div&gt;&lt;/form&gt;';
  $('filtersForm').querySelector('.filter-scroll').addEventListener('scroll',closeFilterOptions);
  renderFilterRules();
 }
@@ -1914,6 +1920,10 @@ window.addEventListener('resize',positionFilterOptions);
 function assistantMessage(content,variant=''){
  return '&lt;article class=&quot;assistant-message '+variant+'&quot;&gt;'+content+'&lt;/article&gt;';
 }
+function savedConfirmation(message,okAction,listAction){
+ return assistantMessage('&lt;div class=&quot;assistant-message__message-strip&quot;&gt;&lt;img src=&quot;data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIHZpZXdCb3g9IjAgMCAxOCAxOCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzY2XzIzMTcpIj4KPHBhdGggZD0iTTkgMEMxMy45NzA2IDAgMTggNC4wMjk0NCAxOCA5QzE4IDEzLjk3MDYgMTMuOTcwNiAxOCA5IDE4QzQuMDI5NDQgMTggMCAxMy45NzA2IDAgOUMwIDQuMDI5NDQgNC4wMjk0NCAwIDkgMFpNMTMuMTcwNCA2LjUxNzA5QzEyLjczMTEgNi4wNzc3NSAxMi4wMTg5IDYuMDc3NzUgMTEuNTc5NiA2LjUxNzA5TDguNDM3NSA5LjY1OTE4TDYuOTgyOTEgOC4yMDQ1OUM2LjU0MzU3IDcuNzY1MjUgNS44MzE0MyA3Ljc2NTI1IDUuMzkyMDkgOC4yMDQ1OUM0Ljk1Mjc1IDguNjQzOTMgNC45NTI3NSA5LjM1NjA3IDUuMzkyMDkgOS43OTU0MUw3LjY0MjA5IDEyLjA0NTRDOC4wODE0MyAxMi40ODQ3IDguNzkzNTcgMTIuNDg0NyA5LjIzMjkxIDEyLjA0NTRMMTMuMTcwNCA4LjEwNzkxQzEzLjYwOTcgNy42Njg1NyAxMy42MDk3IDYuOTU2NDMgMTMuMTcwNCA2LjUxNzA5WiIgZmlsbD0iIzMwOTE0QyIvPgo8L2c+CjxkZWZzPgo8Y2xpcFBhdGggaWQ9ImNsaXAwXzY2XzIzMTciPgo8cmVjdCB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIGZpbGw9IndoaXRlIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cg==&quot; width=&quot;18&quot; height=&quot;18&quot; alt=&quot;&quot;&gt;&lt;h2&gt;Сохранено успешно&lt;/h2&gt;&lt;/div&gt;&lt;p&gt;'+escape(message)+'&lt;/p&gt;&lt;div class=&quot;assistant-message__saved-actions&quot;&gt;'+
+  button('Ок',okAction,'primary')+button('Открыть список',listAction)+'&lt;/div&gt;','assistant-message--success');
+}
 function notice(message,id='runtime'){
  $(id)?.remove();
  const box=document.createElement('div');box.id=id;box.setAttribute('role','status');box.innerHTML=message;
@@ -2019,8 +2029,9 @@ function saveForm(){
  $('savedName').focus({preventScroll:true});
  $('feed').scrollTop=$('feed').scrollHeight;
 }
-function openEdit(item){
+function openEdit(item,addPreset=false){
  filterSource=item;
+ creatingPreset=addPreset;
  panel='filters';
  renderPanel();
 }
@@ -2028,7 +2039,7 @@ document.addEventListener('change',event=&gt;{
   if(event.target.matches('#presetChooser input[data-preset-key]')){
    const {checked,dataset:{presetKey}}=event.target;
    if(checked)visiblePresetKeys.add(presetKey);else visiblePresetKeys.delete(presetKey);
-   try{localStorage.setItem('fns-landing-visible-presets',JSON.stringify([...visiblePresetKeys]));}catch{}
+   try{localStorage.setItem('fns-landing-release-visible-presets',JSON.stringify([...visiblePresetKeys]));}catch{}
    renderPresets();
    positionPresetChooser();
    return;
@@ -2087,6 +2098,25 @@ document.addEventListener('submit',async event=&gt;{
    return;
   }
   const conditions=messageFilters({id,filterRules:rules}).map(([,value])=&gt;value);
+  if(creatingPreset){
+   const name=$('presetName');
+   const title=name.value.trim();
+   if(!title){name.value='';name.reportValidity();return;}
+   const stamp=Math.max(Date.now(),...reports.map(report=&gt;report.stamp+1));
+   const preset={id,title,hint:$('presetHint').value.trim(),stamp,filterRules:rules,conditions};
+   reports.push(preset);
+   newReportStamps.add(stamp);
+   visiblePresetKeys.add('report:'+stamp);
+   try{
+    localStorage.setItem('fns-landing-release-reports',JSON.stringify(reports));
+    localStorage.setItem('fns-landing-release-visible-presets',JSON.stringify([...visiblePresetKeys]));
+   }catch{}
+   renderPresets();
+   creatingPreset=false;filterSource=null;renderPanel();
+   if(event.submitter?.value==='preset-build')await run(preset);
+   notice(savedConfirmation('Пресет для отчёта успешно сохранён','preset-saved-ok','preset-saved-list'));
+   return;
+  }
   run({id,filterRules:rules,conditions},event.submitter?.value==='save');
  }
  if(event.target.id==='saveForm'){
@@ -2094,9 +2124,10 @@ document.addEventListener('submit',async event=&gt;{
   const title=$('savedName').value.trim(),hint=$('savedHint').value.trim();if(!title)return;
   const item={...active,title,hint,stamp:Date.now()};
   busy=true;$('runtime')?.remove();showProgress('Сохраняю отчёт');await pause(progressPhaseDuration);reports.push(item);newReportStamps.add(item.stamp);showProgress();
-  try{localStorage.setItem('fns-landing-reports',JSON.stringify(reports));}catch{}
+  try{localStorage.setItem('fns-landing-release-reports',JSON.stringify(reports));}catch{}
   const index=reports.length-1;
-  busy=false;notice(assistantMessage('&lt;div class=&quot;assistant-message__message-strip&quot;&gt;&lt;img src=&quot;data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIHZpZXdCb3g9IjAgMCAxOCAxOCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXAwXzY2XzIzMTcpIj4KPHBhdGggZD0iTTkgMEMxMy45NzA2IDAgMTggNC4wMjk0NCAxOCA5QzE4IDEzLjk3MDYgMTMuOTcwNiAxOCA5IDE4QzQuMDI5NDQgMTggMCAxMy45NzA2IDAgOUMwIDQuMDI5NDQgNC4wMjk0NCAwIDkgMFpNMTMuMTcwNCA2LjUxNzA5QzEyLjczMTEgNi4wNzc3NSAxMi4wMTg5IDYuMDc3NzUgMTEuNTc5NiA2LjUxNzA5TDguNDM3NSA5LjY1OTE4TDYuOTgyOTEgOC4yMDQ1OUM2LjU0MzU3IDcuNzY1MjUgNS44MzE0MyA3Ljc2NTI1IDUuMzkyMDkgOC4yMDQ1OUM0Ljk1Mjc1IDguNjQzOTMgNC45NTI3NSA5LjM1NjA3IDUuMzkyMDkgOS43OTU0MUw3LjY0MjA5IDEyLjA0NTRDOC4wODE0MyAxMi40ODQ3IDguNzkzNTcgMTIuNDg0NyA5LjIzMjkxIDEyLjA0NTRMMTMuMTcwNCA4LjEwNzkxQzEzLjYwOTcgNy42Njg1NyAxMy42MDk3IDYuOTU2NDMgMTMuMTcwNCA2LjUxNzA5WiIgZmlsbD0iIzMwOTE0QyIvPgo8L2c+CjxkZWZzPgo8Y2xpcFBhdGggaWQ9ImNsaXAwXzY2XzIzMTciPgo8cmVjdCB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIGZpbGw9IndoaXRlIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPC9zdmc+Cg==&quot; width=&quot;18&quot; height=&quot;18&quot; alt=&quot;&quot;&gt;&lt;h2&gt;Сохранено успешно&lt;/h2&gt;&lt;/div&gt;&lt;p&gt;Отчёт «'+escape(title)+'» добавлен в список отчётов&lt;/p&gt;&lt;div class=&quot;assistant-message__saved-actions&quot;&gt;'+button('Ок','saved-ok:'+index,'primary')+button('Открыть список','saved-list:'+index)+'&lt;/div&gt;','assistant-message--success'));
+  busy=false;
+  notice(savedConfirmation('Отчёт «'+title+'» добавлен в список отчётов','saved-ok:'+index,'saved-list:'+index));
  }
 });
 document.addEventListener('click',async event=&gt;{
@@ -2112,7 +2143,7 @@ document.addEventListener('click',async event=&gt;{
  if(busy)return;
  const [action,index]= (target.dataset.action||'').split(':');const i=Number(index);
  if(target.closest('#reportRowMenu')&amp;&amp;$('reportRowMenu').matches(':popover-open'))$('reportRowMenu').hidePopover();
- if(target.dataset.panel||action==='panel'){panel=target.dataset.panel||index;filterSource=null;renderPanel();return;}
+ if(target.dataset.panel||action==='panel'){panel=target.dataset.panel||index;filterSource=null;creatingPreset=false;renderPanel();return;}
  switch(action){
   case 'preset':if(target.getAttribute('aria-disabled')!=='true')run({id:i,title:names[i]},false,target.matches('.report-row__apply')?target:null);break;
   case 'question':run({id:i,text:questions[i]});break;
@@ -2148,9 +2179,17 @@ document.addEventListener('click',async event=&gt;{
   }
   case 'expand':selectedChart=i;expanded=true;panel='grounds';render();break;
   case 'back':expanded=false;render();break;
+  case 'add-report':openEdit(active,true);break;
   case 'message-menu':prepareMessageMenu(target);break;
   case 'edit-current-report':$('messageMenu').hidePopover();openEdit(active);break;
   case 'save-form':if($('messageMenu').matches(':popover-open'))$('messageMenu').hidePopover();saveForm();break;
+  case 'preset-saved-ok':
+  case 'preset-saved-list':
+   $('runtime')?.remove();
+   if(action==='preset-saved-list'){
+    panel='reports';reportType='Сохранённые';renderPanel();
+   }
+   break;
   case 'saved-ok':
   case 'saved-list': {
    const savedReport=reports[i];
